@@ -1,0 +1,2308 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>GALACTIC VERBS: Arcade Shmup &amp; English Quest</title>
+  <style>
+    /* =========================================================================
+       SECCIÓN 10A: ESTILOS BASE, MARCO ARCADE Y ADAPTACIÓN A PANTALLA (RESPONSIVE)
+       ========================================================================= */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: #0b0718;
+      font-family: 'Courier New', Courier, monospace;
+      overflow: hidden;
+      touch-action: none;
+      overscroll-behavior: none;
+    }
+
+    .viewport-root {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+      background: radial-gradient(circle at center, #1c103b 0%, #070512 100%);
+    }
+
+    /* Contenedor escalado dinámicamente por JS sin deformar la proporción */
+    .arcade-scaler {
+      position: relative;
+      width: 584px;
+      height: 684px;
+      transform-origin: center center;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    /* Biseles laterales curvos con degradado morado-naranja-amarillo y rayas */
+    .arcade-wing {
+      position: absolute;
+      bottom: 0;
+      width: 58px;
+      height: 365px;
+      background:
+        repeating-linear-gradient(
+          -45deg,
+          rgba(255, 255, 255, 0.45) 0px,
+          rgba(255, 255, 255, 0.45) 3px,
+          transparent 3px,
+          transparent 7px
+        ),
+        linear-gradient(180deg, #7a00cc 0%, #ff6a00 22%, #ffd000 100%);
+      border: 5px solid #6b00b3;
+      z-index: 1;
+    }
+
+    .arcade-wing.left {
+      left: 6px;
+      border-radius: 58px 0 0 0;
+      border-right: none;
+      box-shadow: inset 6px 6px 0 #ff8800, inset 10px 10px 0 #ffe600;
+    }
+
+    .arcade-wing.right {
+      right: 6px;
+      border-radius: 0 58px 0 0;
+      border-left: none;
+      box-shadow: inset -6px 6px 0 #ff8800, inset -10px 10px 0 #ffe600;
+    }
+
+    /* Marco naranja sólido de cabina */
+    .arcade-bezel {
+      position: relative;
+      z-index: 2;
+      width: 486px;
+      height: 678px;
+      background-color: #ff6a00;
+      border-radius: 16px 16px 0 0;
+      padding: 14px 14px 28px 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .screen-wrapper {
+      position: relative;
+      width: 458px;
+      height: 636px;
+      background: #000000;
+      border: 3px solid #2b1100;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    .audio-btn {
+      position: absolute;
+      bottom: 4px;
+      right: 18px;
+      background: #2b1100;
+      color: #ffd000;
+      border: 2px solid #ffd000;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: bold;
+      padding: 2px 9px;
+      cursor: pointer;
+      border-radius: 4px;
+      z-index: 35;
+      touch-action: manipulation;
+    }
+    .audio-btn:hover {
+      background: #ffd000;
+      color: #2b1100;
+    }
+
+    /* =========================================================================
+       SECCIÓN 7A: INTERFAZ (UI OVERLAYS) BIEN ALINEADA Y SIN SUPERPOSICIONES
+       ========================================================================= */
+    .ui-overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 14px;
+      color: #ffffff;
+      z-index: 15;
+    }
+
+    .ui-overlay.active {
+      display: flex;
+    }
+
+    .overlay-dim {
+      background: rgba(0, 0, 0, 0.74);
+    }
+
+    .pixel-box {
+      background: rgba(8, 10, 28, 0.94);
+      border: 3px solid #ff6a00;
+      box-shadow: 0 0 0 2px #000, inset 0 0 0 2px #7a00cc;
+      padding: 10px 12px;
+    }
+
+    h1.game-title {
+      text-align: center;
+      font-size: 25px;
+      line-height: 1.12;
+      color: #ffd000;
+      text-shadow: 3px 3px 0 #ff4500, -2px -2px 0 #7a00cc;
+      letter-spacing: 1px;
+    }
+
+    .subtitle {
+      text-align: center;
+      font-size: 11px;
+      color: #38f3ff;
+      margin-top: 4px;
+    }
+
+    .btn-arcade {
+      background: #ff6a00;
+      color: #ffffff;
+      border: 3px solid #ffd000;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: bold;
+      padding: 9px 12px;
+      min-height: 40px;
+      cursor: pointer;
+      text-transform: uppercase;
+      box-shadow: 0 4px 0 #7a00cc;
+      transition: transform 0.06s, background 0.1s;
+      touch-action: manipulation;
+    }
+    .btn-arcade:hover {
+      background: #ff8800;
+      color: #000000;
+    }
+    .btn-arcade:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #7a00cc;
+    }
+
+    .btn-secondary {
+      background: #23144a;
+      border-color: #38f3ff;
+      color: #38f3ff;
+      font-size: 11px;
+      padding: 8px 10px;
+    }
+    .btn-secondary:hover {
+      background: #38f3ff;
+      color: #090517;
+    }
+
+    /* Personalización de nave */
+    .customizer-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 6px 0;
+      font-size: 11px;
+      gap: 8px;
+    }
+    .swatch-group {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .swatch {
+      width: 26px;
+      height: 26px;
+      border: 2px solid #ffffff;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .swatch.selected {
+      outline: 3px solid #ffd000;
+      transform: scale(1.12);
+    }
+
+    /* Mapa de 6 galaxias */
+    .galaxy-nodes {
+      position: relative;
+      flex: 1;
+      width: 100%;
+    }
+    .galaxy-node-btn {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      background: rgba(10, 6, 28, 0.92);
+      border: 2px solid #ffd000;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: bold;
+      padding: 6px 9px;
+      min-height: 32px;
+      cursor: pointer;
+      white-space: nowrap;
+      border-radius: 4px;
+      box-shadow: 0 0 10px rgba(255, 106, 0, 0.75);
+      touch-action: manipulation;
+    }
+    .galaxy-node-btn.locked {
+      border-color: #555;
+      color: #888;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+    .galaxy-node-btn.cleared {
+      border-color: #66ff33;
+      color: #9dff7a;
+    }
+    .galaxy-node-btn:not(.locked):hover {
+      background: #ff6a00;
+      color: #000000;
+    }
+
+    /* Panel de preguntas del jefe */
+    .quiz-panel {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
+      background: rgba(8, 6, 24, 0.97);
+      border: 3px solid #ffd000;
+      box-shadow: 0 0 0 3px #7a00cc, 0 0 24px rgba(0, 0, 0, 0.95);
+      padding: 11px;
+      z-index: 25;
+      display: none;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .quiz-panel.active {
+      display: flex;
+    }
+    .quiz-tag {
+      display: inline-block;
+      background: #7a00cc;
+      color: #ffd000;
+      font-size: 10px;
+      font-weight: bold;
+      padding: 2px 6px;
+    }
+    .quiz-question {
+      font-size: 12.5px;
+      line-height: 1.35;
+      color: #ffffff;
+      font-weight: bold;
+    }
+    .quiz-options {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .quiz-opt-btn {
+      background: #171236;
+      border: 2px solid #38f3ff;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 11.5px;
+      min-height: 36px;
+      padding: 7px 8px;
+      text-align: left;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .quiz-opt-btn:hover {
+      background: #38f3ff;
+      color: #000000;
+      font-weight: bold;
+    }
+    .quiz-feedback {
+      font-size: 11px;
+      min-height: 15px;
+      color: #ffd000;
+      line-height: 1.25;
+    }
+
+    /* Cuadrícula de medallas */
+    .medals-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin: 8px 0;
+      flex: 1;
+      overflow-y: auto;
+      touch-action: pan-y;
+    }
+    .medal-card {
+      background: #120d2b;
+      border: 2px solid #444;
+      padding: 7px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 10.5px;
+    }
+    .medal-card.unlocked {
+      border-color: #ffd000;
+      box-shadow: inset 0 0 10px rgba(255, 208, 0, 0.25);
+    }
+    .medal-icon-canvas {
+      width: 38px;
+      height: 38px;
+      image-rendering: pixelated;
+      flex-shrink: 0;
+    }
+
+    /* =========================================================================
+       SECCIÓN 10B: CONTROLES TÁCTILES EN PANTALLA (MÓVILES Y TABLETS)
+       ========================================================================= */
+    .touch-controls {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      padding: 0 16px;
+      display: none;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      z-index: 40;
+    }
+
+    .touch-controls.active {
+      display: flex;
+    }
+
+    .dpad-cluster {
+      position: relative;
+      width: 132px;
+      height: 132px;
+      pointer-events: auto;
+    }
+
+    .touch-pad-btn {
+      position: absolute;
+      width: 44px;
+      height: 44px;
+      background: rgba(18, 12, 42, 0.82);
+      border: 2px solid #38f3ff;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: bold;
+      border-radius: 8px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      box-shadow: 0 3px 0 #7a00cc;
+      touch-action: none;
+    }
+    .touch-pad-btn.pressed {
+      background: #38f3ff;
+      color: #090517;
+      transform: translateY(2px);
+    }
+    .pad-up    { top: 0; left: 44px; }
+    .pad-down  { bottom: 0; left: 44px; }
+    .pad-left  { top: 44px; left: 0; }
+    .pad-right { top: 44px; right: 0; }
+
+    .fire-cluster {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      padding-bottom: 12px;
+    }
+
+    .touch-fire-btn {
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      background: rgba(255, 106, 0, 0.88);
+      border: 3px solid #ffd000;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: bold;
+      box-shadow: 0 4px 0 #7a00cc;
+      touch-action: none;
+    }
+    .touch-fire-btn.pressed {
+      background: #ffd000;
+      color: #000000;
+      transform: translateY(3px);
+    }
+  </style>
+</head>
+<body>
+  <div class="viewport-root">
+    <div class="arcade-scaler" id="arcadeScaler">
+      <div class="arcade-wing left"></div>
+      <div class="arcade-wing right"></div>
+
+      <div class="arcade-bezel">
+        <div class="screen-wrapper">
+          <!-- Resolución retro 229x318 escalada nítidamente a 458x636 -->
+          <canvas id="gameCanvas" width="229" height="318"></canvas>
+
+          <!-- ==================== 1. LOBBY ==================== -->
+          <div id="lobbyScreen" class="ui-overlay overlay-dim active">
+            <div class="pixel-box">
+              <h1 class="game-title">GALACTIC<br/>VERBS</h1>
+              <p class="subtitle">6 GALAXIAS • 5 OLEADAS • JEFES CÓSMICOS • INGLÉS</p>
+            </div>
+
+            <div class="pixel-box">
+              <div style="text-align:center; font-size:11px; color:#ffd000; font-weight:bold; margin-bottom:4px;">
+                PERSONALIZA TU NAVE
+              </div>
+              <div style="display:flex; justify-content:center; margin-bottom:4px;">
+                <canvas id="shipPreviewCanvas" width="48" height="48" style="width:68px;height:68px;border:2px solid #333;background:#000;"></canvas>
+              </div>
+              <div class="customizer-row">
+                <span>CASCO:</span>
+                <div class="swatch-group" id="hullSwatches"></div>
+              </div>
+              <div class="customizer-row">
+                <span>CABINA:</span>
+                <div class="swatch-group" id="cockpitSwatches"></div>
+              </div>
+            </div>
+
+            <div class="pixel-box" style="font-size:10.5px; line-height:1.4; color:#e6e6e6;">
+              <strong style="color:#66ff33;">MISIÓN:</strong> Supera <strong>5 oleadas</strong> por galaxia ganando un poder en cada una (se reinician al cambiar de galaxia). El contacto con enemigos o disparos daña tu nave. Tras la 5.ª oleada enfrenta al jefe con <strong>3 preguntas</strong> y disparos. Si mueres, reinicias solo esa galaxia.
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:7px;">
+              <button class="btn-arcade" id="btnGoMap">INICIAR MISIÓN GALÁCTICA</button>
+              <div style="display:flex; gap:8px;">
+                <button class="btn-arcade btn-secondary" style="flex:1;" id="btnGoMedals">MEDALLAS (<span id="lobbyMedalCount">0</span>/6)</button>
+                <button class="btn-arcade btn-secondary" id="btnResetProgress">REINICIAR TODO</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- ==================== 2. MAPA DE GALAXIAS ==================== -->
+          <div id="mapScreen" class="ui-overlay">
+            <div class="pixel-box" style="padding:7px; text-align:center;">
+              <div style="color:#ffd000; font-size:13px; font-weight:bold;">SELECCIONA UNA GALAXIA</div>
+              <div style="color:#38f3ff; font-size:10px;">De arriba hacia abajo • Los poderes aplican dentro de cada galaxia</div>
+            </div>
+
+            <div class="galaxy-nodes" id="galaxyNodesContainer"></div>
+
+            <div style="display:flex; gap:8px;">
+              <button class="btn-arcade btn-secondary" style="flex:1;" id="btnMapBack">← LOBBY</button>
+              <button class="btn-arcade btn-secondary" style="flex:1;" id="btnMapMedals">MEDALLAS</button>
+            </div>
+          </div>
+
+          <!-- ==================== 3. PREGUNTAS DEL JEFE ==================== -->
+          <div id="quizPanel" class="quiz-panel">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span class="quiz-tag" id="quizTopicTag">PHRASAL VERBS</span>
+              <span style="font-size:10.5px; color:#ffd000; font-weight:bold;" id="quizCounter">PREGUNTA 1/3</span>
+            </div>
+            <div class="quiz-question" id="quizQuestionText">Question</div>
+            <div class="quiz-options" id="quizOptionsContainer"></div>
+            <div class="quiz-feedback" id="quizFeedback">Responde con clic/toque o teclas [1 - 4]</div>
+          </div>
+
+          <!-- ==================== 4. MEDALLAS ==================== -->
+          <div id="medalsScreen" class="ui-overlay overlay-dim">
+            <div class="pixel-box" style="text-align:center; padding:8px;">
+              <div style="color:#ffd000; font-size:15px; font-weight:bold;">SALÓN DE MEDALLAS</div>
+              <div style="color:#38f3ff; font-size:10px;">Guardadas en localStorage del navegador</div>
+            </div>
+
+            <div class="medals-grid" id="medalsGrid"></div>
+
+            <button class="btn-arcade" id="btnMedalsBack">VOLVER AL MAPA</button>
+          </div>
+
+          <!-- ==================== 5. VICTORIA FINAL ==================== -->
+          <div id="victoryScreen" class="ui-overlay overlay-dim">
+            <div class="pixel-box" style="text-align:center;">
+              <h1 class="game-title" style="font-size:21px;">¡UNIVERSO SALVADO!</h1>
+              <p style="color:#66ff33; font-size:11px; margin-top:4px; font-weight:bold;">DOCTOR DOOM HA SIDO DERROTADO</p>
+            </div>
+
+            <div class="pixel-box" style="text-align:center; display:flex; flex-direction:column; align-items:center; gap:7px;">
+              <div style="color:#ffd000; font-size:11.5px; font-weight:bold;">MEDALLA SUPREMA DE HONOR CÓSMICO</div>
+              <canvas id="supremeMedalCanvas" width="48" height="48" style="width:76px;height:76px;image-rendering:pixelated;"></canvas>
+              <p style="font-size:10.5px; line-height:1.35; color:#eee;">
+                Completaste las 6 galaxias y dominaste <strong>Phrasal Verbs</strong> y <strong>Gerunds &amp; Infinitives</strong>.
+              </p>
+              <div style="color:#38f3ff; font-size:12.5px; font-weight:bold;" id="finalScoreText">PUNTUACIÓN FINAL: 0</div>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:7px;">
+              <button class="btn-arcade" id="btnVictoryMedals">VER TODAS LAS MEDALLAS</button>
+              <button class="btn-arcade btn-secondary" id="btnVictoryLobby">VOLVER AL LOBBY</button>
+            </div>
+          </div>
+        </div>
+
+        <button class="audio-btn" id="btnToggleMute">SONIDO: ON</button>
+      </div>
+    </div>
+
+    <!-- Controles táctiles para dispositivos móviles / tablets durante el juego -->
+    <div class="touch-controls" id="touchControls" aria-label="Controles táctiles">
+      <div class="dpad-cluster">
+        <button class="touch-pad-btn pad-up" data-key="ArrowUp" aria-label="Arriba">▲</button>
+        <button class="touch-pad-btn pad-down" data-key="ArrowDown" aria-label="Abajo">▼</button>
+        <button class="touch-pad-btn pad-left" data-key="ArrowLeft" aria-label="Izquierda">◀</button>
+        <button class="touch-pad-btn pad-right" data-key="ArrowRight" aria-label="Derecha">▶</button>
+      </div>
+      <div class="fire-cluster">
+        <button class="touch-fire-btn" data-key="Space" aria-label="Disparar">LÁSER</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       SECCIÓN 1: CONFIGURACIÓN EDITABLE (GALAXIAS, PODERES, JEFES)
+       ========================================================================= */
+    const SHIP_CUSTOMIZATION = {
+      hulls: [
+        { name: 'Turquesa Clásico', main: '#1be7ff', dark: '#0088aa', light: '#99ffff' },
+        { name: 'Carmesí Estelar', main: '#ff2a55', dark: '#990022', light: '#ff99aa' },
+        { name: 'Esmeralda Neón', main: '#39ff14', dark: '#148800', light: '#b2ff9e' },
+        { name: 'Dorado Solar', main: '#ffd000', dark: '#b37400', light: '#fff2a6' }
+      ],
+      cockpits: [
+        { name: 'Naranja Plasma', main: '#ff5500', trim: '#ffd000' },
+        { name: 'Violeta Cósmico', main: '#b829ff', trim: '#38f3ff' },
+        { name: 'Cian Cristal', main: '#00f0ff', trim: '#ffffff' },
+        { name: 'Verde Láser', main: '#44ff00', trim: '#ffff66' }
+      ]
+    };
+
+    const POWER_POOL = [
+      { id: 'twin_laser', name: 'LÁSER DOBLE', desc: 'Dispara 2 haces verticales' },
+      { id: 'rapid_fire', name: 'CADENCIA TURBO', desc: 'Disparo más rápido' },
+      { id: 'swift_thruster', name: 'PROPULSOR ÁGIL', desc: 'Mayor velocidad de nave' },
+      { id: 'heavy_shot', name: 'PLASMA POTENTE', desc: '+Daño en láser y jefe' },
+      { id: 'nano_repair', name: 'REPARACIÓN NANO', desc: '+1 Escudo (HP)' }
+    ];
+
+    const GALAXIES = [
+      {
+        id: 0,
+        name: 'Galaxia 1: Espiral Zafiro',
+        bossName: 'CENTINELA ESTELAR',
+        bossSubtitle: 'Guardián del Escudo Cósmico',
+        medalName: 'Medalla Estrella de Vibranio',
+        medalColors: ['#1e6bff', '#ffffff', '#e62222', '#ffd000'],
+        mapPos: { x: 50, y: 15 },
+        spiralColors: ['#fff6a6', '#ff9d3b', '#e64980', '#7950f2', '#1971c2', '#0b2545'],
+        tilt: -0.45,
+        rx: 68,
+        ry: 34,
+        bossType: 'sentinel'
+      },
+      {
+        id: 1,
+        name: 'Galaxia 2: Nebulosa Violeta',
+        bossName: 'ARMADURA MK-X',
+        bossSubtitle: 'Ingeniero del Reactor Arc',
+        medalName: 'Medalla Núcleo de Fotones',
+        medalColors: ['#d91e18', '#ffd000', '#38f3ff', '#ffffff'],
+        mapPos: { x: 47, y: 34 },
+        spiralColors: ['#ffffff', '#ffe066', '#ff6b6b', '#cc5de8', '#5f3dc4', '#18123b'],
+        tilt: -0.32,
+        rx: 56,
+        ry: 22,
+        bossType: 'ironarmor'
+      },
+      {
+        id: 2,
+        name: 'Galaxia 3: Espiral Carmesí',
+        bossName: 'SEÑOR DEL TRUENO',
+        bossSubtitle: 'Portador del Martillo Estelar',
+        medalName: 'Medalla Relámpago de Asgard',
+        medalColors: ['#b0bec5', '#ffd000', '#d32f2f', '#38f3ff'],
+        mapPos: { x: 49, y: 49 },
+        spiralColors: ['#fff3bf', '#ff922b', '#f03e3e', '#a61e4d', '#5c164e', '#240b36'],
+        tilt: -0.28,
+        rx: 54,
+        ry: 24,
+        bossType: 'thunderlord'
+      },
+      {
+        id: 3,
+        name: 'Galaxia 4: Ojo Turquesa',
+        bossName: 'TITÁN ESMERALDA',
+        bossSubtitle: 'Coloso de Radiación Gamma',
+        medalName: 'Medalla Puño Gamma',
+        medalColors: ['#39ff14', '#7a00cc', '#148800', '#ffd000'],
+        mapPos: { x: 50, y: 63 },
+        spiralColors: ['#ffffff', '#fff3bf', '#66d9e8', '#15aabf', '#0b7285', '#083344'],
+        tilt: 0.1,
+        rx: 38,
+        ry: 34,
+        bossType: 'titan'
+      },
+      {
+        id: 4,
+        name: 'Galaxia 5: Vórtice Cian-Fuego',
+        bossName: 'VIUDA SOMBRÍA',
+        bossSubtitle: 'Agente de Élite Espacial',
+        medalName: 'Medalla Aguijón Nocturno',
+        medalColors: ['#212529', '#ff2a2a', '#ffd000', '#868e96'],
+        mapPos: { x: 48, y: 76 },
+        spiralColors: ['#ffffff', '#ff8787', '#fa5252', '#3bc9db', '#1864ab', '#0b192c'],
+        tilt: -0.35,
+        rx: 46,
+        ry: 20,
+        bossType: 'shadowagent'
+      },
+      {
+        id: 5,
+        name: 'Galaxia 6: Corona de Latveria',
+        bossName: 'DOCTOR DOOM',
+        bossSubtitle: 'Soberano Supremo del Cosmos',
+        medalName: 'Medalla Suprema de Honor',
+        medalColors: ['#ffd000', '#2b9348', '#ffffff', '#ff6a00'],
+        mapPos: { x: 47, y: 90 },
+        spiralColors: ['#fff9db', '#ffc078', '#ff6b6b', '#c2255c', '#6741d9', '#1a0933'],
+        tilt: -0.25,
+        rx: 66,
+        ry: 30,
+        bossType: 'doom'
+      }
+    ];
+
+    /* =========================================================================
+       SECCIÓN 5: BANCO DE PREGUNTAS (PHRASAL VERBS & GERUNDS/INFINITIVES)
+       ========================================================================= */
+    const QUESTION_BANK = {
+      0: [
+        {
+          topic: 'PHRASAL VERBS',
+          question: 'Every morning, I ______ at 7:00 AM to go to school.',
+          options: ['wake up', 'turn off', 'look for', 'give up'],
+          correct: 0,
+          explanation: '"Wake up" significa despertarse.'
+        },
+        {
+          topic: 'GERUNDS & INFINITIVES',
+          question: 'She likes ______ music while she studies.',
+          options: ['listen', 'listening', 'listened', 'listens'],
+          correct: 1,
+          explanation: 'Después de "like" usamos gerundio (-ing): "listening".'
+        },
+        {
+          topic: 'PHRASAL VERBS',
+          question: 'Please ______ the lights before you leave the room.',
+          options: ['put on', 'turn off', 'get up', 'sit down'],
+          correct: 1,
+          explanation: '"Turn off" significa apagar.'
+        },
+        {
+          topic: 'GERUNDS & INFINITIVES',
+          question: 'We want ______ a new spaceship in this game.',
+          options: ['buy', 'buying', 'to buy', 'bought'],
+          correct: 2,
+          explanation: '"Want" va seguido de infinitivo con "to": "to buy".'
+        }
+      ],
+      1: [
+        {
+          topic: 'PHRASAL VERBS',
+          question: 'It is cold outside! ______ your jacket.',
+          options: ['Take off', 'Put on', 'Run out', 'Look after'],
+          correct: 1,
+          explanation: '"Put on" significa ponerse ropa.'
+        },
+        {
+          topic: 'GERUNDS & INFINITIVES',
+          question: 'They enjoy ______ video games on weekends.',
+          options: ['playing', 'to play', 'play', 'played'],
+          correct: 0,
+          explanation: '"Enjoy" va seguido de gerundio (-ing): "playing".'
+        },
+        {
+          topic: 'PHRASAL VERBS',
+          question: 'I cannot find my keys. Can you help me ______ them?',
+          options: ['look for', 'give up', 'throw away', 'wake up'],
+          correct: 0,
+          explanation: '"Look for" significa buscar.'
+        },
+        {
+          topic: 'GERUNDS & INFINITIVES',
+          question: 'He decided ______ English every day.',
+          options: ['studying', 'study', 'to study', 'studied'],
+          correct: 2,
+          explanation: '"Decide" va seguido de infinitivo con "to": "to study".'
+        }
+      ],
+      2: [
+        {
+          topic: 'PHRASAL VERBS',
+          question: 'Never ______! Keep trying and you will win.',
+          options: ['give up', 'sit down', 'come in', 'pick up'],
+          correct: 0,
+          explanation: '"Give up" significa rendirse.'
+        },
+        {
+          topic: 'GERUNDS & INFINITIVES',
+          question: 'I love ______ pizza with my friends on Friday.',
+          options: ['eat', 'eating', 'ate', 'eaten'],
+          correct: 1,
+          explanation: '"Love" acepta gerundio (-ing): "eating".'
+        },
+        {
+          topic: 'PHRASAL VERBS',
+          question: 'Please ______ your shoes before entering the house.',
+          options: ['take off', 'turn on', 'grow up', 'find out'],
+          correct: 0,
+          explanation: '"Take off" significa quitarse una prenda.'
+        },
+        {
+          topic: 'GERUNDS & INFINITIVES',
+          question: 'She needs ______ water after running.',
+          options: ['drinking', 'drink', 'to drink', 'drank'],
+          correct: 2,
+          explanation: '"Need" va seguido de infinitivo con "to": "to drink".'
+        }
+      ],
+      3: [
+        {
+          topic: 'PHRASAL VERBS',
+          question: 'The teacher said: "Please ______ and open your books."',
+          options: ['sit down', 'take off', 'break down', 'run away'],
+          correct: 0,
+          explanation: '"Sit down" significa sentarse.'
+        },
+        {
+          topic: 'GERUNDS & INFINITIVES',
+          question: 'My brother hates ______ early on Sundays.',
+          options: ['get up', 'getting up', 'got up', 'gets up'],
+          correct: 1,
+          explanation: '"Hate" usa gerundio (-ing): "getting up".'
+        },
+        {
+          topic: 'PHRASAL VERBS',
+          question: 'Can you ______ that pencil from the floor, please?',
+          options: ['pick up', 'turn off', 'go out', 'look up'],
+          correct: 0,
+          explanation: '"Pick up" significa recoger algo.'
+        },
+        {
+          topic: 'GERUNDS & INFINITIVES',
+          question: 'I promise ______ you with your homework later.',
+          options: ['helping', 'help', 'to help', 'helped'],
+          correct: 2,
+          explanation: '"Promise" usa infinitivo con "to": "to help".'
+        }
+      ],
+      4: [
+        {
+          topic: 'PHRASAL VERBS',
+          question: 'Please ______ the TV. My favorite show is starting!',
+          options: ['turn on', 'put away', 'give back', 'slow down'],
+          correct: 0,
+          explanation: '"Turn on" significa encender.'
+        },
+        {
+          topic: 'GERUNDS & INFINITIVES',
+          question: 'She finished ______ her homework at 6:00 PM.',
+          options: ['to do', 'doing', 'do', 'did'],
+          correct: 1,
+          explanation: '"Finish" siempre usa gerundio (-ing): "doing".'
+        },
+        {
+          topic: 'PHRASAL VERBS',
+          question: 'We need to ______ what time the spaceship leaves.',
+          options: ['find out', 'put on', 'sit down', 'stand up'],
+          correct: 0,
+          explanation: '"Find out" significa averiguar o descubrir.'
+        },
+        {
+          topic: 'GERUNDS & INFINITIVES',
+          question: 'They plan ______ to another galaxy next year.',
+          options: ['traveling', 'travel', 'to travel', 'traveled'],
+          correct: 2,
+          explanation: '"Plan" usa infinitivo con "to": "to travel".'
+        }
+      ],
+      5: [
+        {
+          topic: 'PHRASAL VERBS',
+          question: 'Doctor Doom will never ______! He wants to rule the universe.',
+          options: ['back down', 'wake up', 'sit down', 'put on'],
+          correct: 0,
+          explanation: '"Back down" significa retroceder o ceder.'
+        },
+        {
+          topic: 'GERUNDS & INFINITIVES',
+          question: 'We must keep ______ to defeat the final boss!',
+          options: ['fighting', 'to fight', 'fight', 'fought'],
+          correct: 0,
+          explanation: '"Keep" (continuar) usa gerundio (-ing): "fighting".'
+        },
+        {
+          topic: 'PHRASAL VERBS',
+          question: '______! An enemy laser is coming toward your ship!',
+          options: ['Look out', 'Turn off', 'Give up', 'Take off'],
+          correct: 0,
+          explanation: '"Look out!" significa "¡Ten cuidado!" o "¡Cuidado!".'
+        },
+        {
+          topic: 'GERUNDS & INFINITIVES',
+          question: 'You learned ______ English and save the galaxy!',
+          options: ['speaking', 'speak', 'to speak', 'spoke'],
+          correct: 2,
+          explanation: '"Learn" usa infinitivo con "to": "to speak".'
+        }
+      ]
+    };
+
+    /* =========================================================================
+       SECCIÓN 6: AUDIO RETRO (WEB AUDIO API)
+       ========================================================================= */
+    class RetroAudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.currentBgm = null;
+        this.bgmTimer = null;
+        this.step = 0;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        if (this.muted) {
+          this.stopMusic();
+        } else if (this.currentBgm) {
+          const mode = this.currentBgm;
+          this.currentBgm = null;
+          this.playMusic(mode);
+        }
+        return this.muted;
+      }
+
+      playTone(freq, duration, type = 'square', volume = 0.08, slideTo = null) {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) {
+          osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+        }
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      playNoise(duration = 0.2, volume = 0.12) {
+        if (this.muted) return;
+        this.init();
+        const bufferSize = this.ctx.sampleRate * duration;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 950;
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(volume, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start();
+      }
+
+      sfxShoot() { this.playTone(920, 0.08, 'square', 0.055, 270); }
+      sfxEnemyHit() { this.playTone(320, 0.06, 'triangle', 0.075, 150); }
+      sfxExplosion() {
+        this.playNoise(0.22, 0.13);
+        this.playTone(135, 0.2, 'sawtooth', 0.085, 45);
+      }
+      sfxPlayerHit() {
+        this.playNoise(0.28, 0.15);
+        this.playTone(170, 0.26, 'sawtooth', 0.11, 50);
+      }
+      sfxPowerUp() {
+        this.playTone(440, 0.09, 'square', 0.08);
+        setTimeout(() => this.playTone(587.33, 0.09, 'square', 0.08), 85);
+        setTimeout(() => this.playTone(880, 0.16, 'square', 0.09), 170);
+      }
+      sfxCorrect() {
+        this.playTone(523.25, 0.1, 'square', 0.09);
+        setTimeout(() => this.playTone(659.25, 0.1, 'square', 0.09), 90);
+        setTimeout(() => this.playTone(783.99, 0.18, 'square', 0.1), 180);
+      }
+      sfxWrong() {
+        this.playTone(220, 0.15, 'sawtooth', 0.1, 160);
+        setTimeout(() => this.playTone(155, 0.22, 'sawtooth', 0.1, 110), 145);
+      }
+      sfxMedalFanfare() {
+        const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+        const times = [0, 110, 220, 330, 480, 600];
+        notes.forEach((n, idx) => {
+          setTimeout(() => this.playTone(n, 0.18, 'square', 0.1), times[idx]);
+        });
+      }
+
+      stopMusic() {
+        if (this.bgmTimer) {
+          clearInterval(this.bgmTimer);
+          this.bgmTimer = null;
+        }
+      }
+
+      playMusic(mode) {
+        if (this.currentBgm === mode && this.bgmTimer) return;
+        this.currentBgm = mode;
+        this.stopMusic();
+        if (this.muted) return;
+
+        const patterns = {
+          lobby: { tempo: 260, type: 'triangle', vol: 0.04, seq: [261.6, 329.6, 392.0, 493.9, 523.3, 493.9, 392.0, 329.6] },
+          shmup: { tempo: 145, type: 'square', vol: 0.03, seq: [146.8, 146.8, 220.0, 146.8, 261.6, 246.9, 220.0, 196.0] },
+          boss: { tempo: 125, type: 'sawtooth', vol: 0.038, seq: [110.0, 116.5, 110.0, 130.8, 110.0, 146.8, 138.6, 123.5] },
+          medals: { tempo: 240, type: 'triangle', vol: 0.045, seq: [392.0, 493.9, 587.3, 784.0, 659.3, 784.0] }
+        };
+
+        const cfg = patterns[mode] || patterns.lobby;
+        this.step = 0;
+        this.bgmTimer = setInterval(() => {
+          if (this.muted) return;
+          const freq = cfg.seq[this.step % cfg.seq.length];
+          this.playTone(freq, (cfg.tempo / 1000) * 0.85, cfg.type, cfg.vol);
+          this.step++;
+        }, cfg.tempo);
+      }
+    }
+
+    const audio = new RetroAudioEngine();
+
+    /* =========================================================================
+       SECCIÓN 1: ESTADO GLOBAL DEL JUEGO Y PERSISTENCIA (LOCALSTORAGE)
+       ========================================================================= */
+    const STORAGE_KEY = 'galactic_verbs_save_v3';
+
+    const state = {
+      screen: 'LOBBY', // 'LOBBY' | 'MAP' | 'PLAYING' | 'MEDALS' | 'VICTORY'
+      hullIndex: 0,
+      cockpitIndex: 0,
+      unlockedGalaxies: [true, false, false, false, false, false],
+      medals: [false, false, false, false, false, false],
+      score: 0,
+      currentGalaxyId: 0,
+
+      phase: 'SHMUP', // 'SHMUP' | 'WAVE_CLEAR' | 'BOSS_INTRO' | 'BOSS_FIGHT' | 'BOSS_QUIZ' | 'PLAYER_DEAD' | 'STAGE_CLEAR'
+      phaseTimer: 0,
+      waveNumber: 1,
+      maxWaves: 5,
+      galaxyPowers: [],
+      lastPowerBanner: null,
+
+      player: null,
+      bullets: [],
+      enemyBullets: [],
+      enemies: [],
+      explosions: [],
+      stars: [],
+      enemyDir: 1,
+
+      boss: null,
+      bossQuestions: [],
+      currentQuestionIdx: 0,
+      nextQuizThreshold: 0,
+      quizAnsweredLock: false
+    };
+
+    function loadProgress() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const data = JSON.parse(raw);
+          if (Array.isArray(data.medals) && data.medals.length === 6) state.medals = data.medals;
+          if (Array.isArray(data.unlockedGalaxies) && data.unlockedGalaxies.length === 6) state.unlockedGalaxies = data.unlockedGalaxies;
+          if (typeof data.score === 'number') state.score = data.score;
+          if (typeof data.hullIndex === 'number') state.hullIndex = data.hullIndex;
+          if (typeof data.cockpitIndex === 'number') state.cockpitIndex = data.cockpitIndex;
+        }
+      } catch (e) {
+        console.warn('Error cargando progreso:', e);
+      }
+    }
+
+    function saveProgress() {
+      try {
+        localStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify({
+            medals: state.medals,
+            unlockedGalaxies: state.unlockedGalaxies,
+            score: state.score,
+            hullIndex: state.hullIndex,
+            cockpitIndex: state.cockpitIndex
+          })
+        );
+      } catch (e) {
+        console.warn('Error guardando progreso:', e);
+      }
+    }
+
+    /* =========================================================================
+       SECCIÓN 8 & 9: SISTEMA DE PODERES, VIDAS Y REINICIO POR GALAXIA
+       ========================================================================= */
+    function hasPower(powerId) {
+      return state.galaxyPowers.some((p) => p.id === powerId);
+    }
+
+    function getPlayerStats() {
+      return {
+        speed: hasPower('swift_thruster') ? 164 : 126,
+        fireInterval: hasPower('rapid_fire') ? 0.13 : 0.22,
+        bulletDamage: hasPower('heavy_shot') ? 2 : 1,
+        bossShotDamage: hasPower('heavy_shot') ? 10 : 5,
+        twinLaser: hasPower('twin_laser')
+      };
+    }
+
+    function grantWavePower(waveNum) {
+      const available = POWER_POOL.filter((p) => !hasPower(p.id));
+      const pool = available.length > 0 ? available : POWER_POOL;
+      const chosen = pool[(waveNum - 1 + state.currentGalaxyId) % pool.length];
+      state.galaxyPowers.push(chosen);
+      state.lastPowerBanner = chosen;
+      audio.sfxPowerUp();
+    }
+
+    function startOrRestartGalaxy(galaxyId) {
+      audio.init();
+      state.currentGalaxyId = galaxyId;
+      state.screen = 'PLAYING';
+      state.phase = 'SHMUP';
+      state.phaseTimer = 0;
+      state.waveNumber = 1;
+      state.galaxyPowers = [];
+      state.lastPowerBanner = null;
+      state.bullets = [];
+      state.enemyBullets = [];
+      state.explosions = [];
+      state.boss = null;
+
+      state.player = {
+        x: canvas.width / 2,
+        y: canvas.height - 28,
+        hp: 4,
+        maxHp: 5,
+        fireCooldown: 0,
+        invuln: 0.8
+      };
+
+      document.getElementById('quizPanel').classList.remove('active');
+      initCombatStars();
+      spawnEnemyFormation(1, galaxyId);
+      setActiveOverlay(null);
+      updateTouchControlsVisibility();
+      audio.playMusic('shmup');
+    }
+
+    function handlePlayerDeath() {
+      audio.sfxPlayerHit();
+      createExplosion(state.player.x, state.player.y, true);
+      state.enemyBullets = [];
+      state.bullets = [];
+      state.phase = 'PLAYER_DEAD';
+      state.phaseTimer = 1.9;
+    }
+
+    /* =========================================================================
+       SECCIÓN 3: ENTIDADES Y DIBUJO PIXEL ART
+       ========================================================================= */
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+
+    function initCombatStars() {
+      const starColors = ['#ffffff', '#39ff14', '#ff2a55', '#ffd000', '#38f3ff', '#ff66ff'];
+      state.stars = [];
+      for (let i = 0; i < 55; i++) {
+        state.stars.push({
+          x: Math.floor(Math.random() * canvas.width),
+          y: Math.floor(Math.random() * canvas.height),
+          speed: 14 + Math.random() * 28,
+          color: starColors[i % starColors.length],
+          cross: i % 9 === 0
+        });
+      }
+    }
+
+    function drawCombatBackground() {
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      for (const s of state.stars) {
+        const sx = Math.floor(s.x);
+        const sy = Math.floor(s.y);
+        ctx.fillStyle = s.color;
+        ctx.fillRect(sx, sy, 1, 1);
+        if (s.cross) {
+          ctx.fillRect(sx - 1, sy, 3, 1);
+          ctx.fillRect(sx, sy - 1, 1, 3);
+        }
+      }
+    }
+
+    function drawGalaxiesMapBackground(targetCtx, w, h, tick) {
+      targetCtx.fillStyle = '#070b1e';
+      targetCtx.fillRect(0, 0, w, h);
+
+      const nebulae = [
+        { x: 18, y: 40, r: 42, c: '#140c2e' },
+        { x: 205, y: 85, r: 48, c: '#190e38' },
+        { x: 20, y: 150, r: 46, c: '#110a26' },
+        { x: 200, y: 225, r: 52, c: '#211147' },
+        { x: 25, y: 285, r: 50, c: '#1b0d3b' },
+        { x: 195, y: 295, r: 45, c: '#160b30' }
+      ];
+      for (const n of nebulae) {
+        targetCtx.fillStyle = n.c;
+        for (let dy = -n.r; dy <= n.r; dy += 2) {
+          for (let dx = -n.r; dx <= n.r; dx += 2) {
+            if (dx * dx + dy * dy <= n.r * n.r) {
+              targetCtx.fillRect(n.x + dx, n.y + dy, 2, 2);
+            }
+          }
+        }
+      }
+
+      for (let i = 0; i < 95; i++) {
+        const sx = (i * 73) % w;
+        const sy = (i * 137) % h;
+        targetCtx.fillStyle = i % 3 === 0 ? '#ffd8a8' : '#74c0fc';
+        targetCtx.fillRect(sx, sy, 1, 1);
+      }
+
+      const bigStars = [
+        { x: 56, y: 55, s: 7 },
+        { x: 182, y: 42, s: 6 },
+        { x: 200, y: 138, s: 9 },
+        { x: 35, y: 215, s: 11 },
+        { x: 86, y: 212, s: 6 },
+        { x: 198, y: 272, s: 6 }
+      ];
+      for (const bs of bigStars) {
+        const pulse = Math.sin(tick * 3 + bs.x) > 0 ? 1 : 0;
+        const len = bs.s + pulse;
+        targetCtx.fillStyle = '#ff922b';
+        targetCtx.fillRect(bs.x - len, bs.y, len * 2 + 1, 1);
+        targetCtx.fillRect(bs.x, bs.y - len, 1, len * 2 + 1);
+        targetCtx.fillStyle = '#fff3bf';
+        targetCtx.fillRect(bs.x - 1, bs.y - 1, 3, 3);
+      }
+
+      GALAXIES.forEach((g, idx) => {
+        const cx = Math.floor((g.mapPos.x / 100) * w);
+        const cy = Math.floor((g.mapPos.y / 100) * h);
+        const cos = Math.cos(g.tilt);
+        const sin = Math.sin(g.tilt);
+
+        for (let ring = g.spiralColors.length - 1; ring >= 0; ring--) {
+          const frac = (ring + 1) / g.spiralColors.length;
+          const rx = g.rx * frac;
+          const ry = g.ry * frac;
+          targetCtx.fillStyle = g.spiralColors[ring];
+
+          for (let py = -Math.ceil(rx); py <= Math.ceil(rx); py += 2) {
+            for (let px = -Math.ceil(rx); px <= Math.ceil(rx); px += 2) {
+              const ux = px * cos + py * sin;
+              const uy = -px * sin + py * cos;
+              const norm = (ux * ux) / (rx * rx) + (uy * uy) / (ry * ry);
+              const jitter = ((Math.abs(px * 17 + py * 31 + idx) % 10) / 10) * 0.24;
+              if (norm <= 1.0 - jitter) {
+                targetCtx.fillRect(cx + px, cy + py, 2, 2);
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function drawPlayerShip(targetCtx, cx, cy, hullIdx, cockpitIdx, thrustFrame = 0) {
+      const hull = SHIP_CUSTOMIZATION.hulls[hullIdx] || SHIP_CUSTOMIZATION.hulls[0];
+      const cockpit = SHIP_CUSTOMIZATION.cockpits[cockpitIdx] || SHIP_CUSTOMIZATION.cockpits[0];
+      const x = Math.floor(cx);
+      const y = Math.floor(cy);
+
+      targetCtx.fillStyle = cockpit.trim;
+      targetCtx.fillRect(x - 1, y - 15, 2, 3);
+      targetCtx.fillStyle = cockpit.main;
+      targetCtx.fillRect(x - 3, y - 12, 6, 3);
+      targetCtx.fillRect(x - 5, y - 9, 10, 3);
+      targetCtx.fillStyle = cockpit.trim;
+      targetCtx.fillRect(x - 4, y - 7, 8, 1);
+
+      targetCtx.fillStyle = hull.main;
+      targetCtx.fillRect(x - 3, y - 6, 6, 14);
+      targetCtx.fillStyle = '#ffffff';
+      targetCtx.fillRect(x - 1, y - 5, 2, 13);
+
+      targetCtx.fillStyle = hull.dark;
+      targetCtx.fillRect(x - 8, y - 1, 5, 2);
+      targetCtx.fillRect(x + 3, y - 1, 5, 2);
+      targetCtx.fillRect(x - 9, y + 3, 6, 2);
+      targetCtx.fillRect(x + 3, y + 3, 6, 2);
+
+      targetCtx.fillStyle = '#7c8b99';
+      targetCtx.fillRect(x - 11, y - 5, 3, 14);
+      targetCtx.fillRect(x + 8, y - 5, 3, 14);
+      targetCtx.fillStyle = hull.light;
+      targetCtx.fillRect(x - 10, y - 2, 1, 8);
+      targetCtx.fillRect(x + 9, y - 2, 1, 8);
+
+      targetCtx.fillStyle = cockpit.main;
+      targetCtx.fillRect(x - 11, y - 7, 3, 2);
+      targetCtx.fillRect(x + 8, y - 7, 3, 2);
+
+      const flameH = thrustFrame % 2 === 0 ? 3 : 2;
+      targetCtx.fillStyle = '#ff6a00';
+      targetCtx.fillRect(x - 11, y + 9, 3, flameH);
+      targetCtx.fillRect(x + 8, y + 9, 3, flameH);
+      targetCtx.fillStyle = '#ffd000';
+      targetCtx.fillRect(x - 10, y + 9, 1, flameH - 1);
+      targetCtx.fillRect(x + 9, y + 9, 1, flameH - 1);
+    }
+
+    function drawAlienSprite(targetCtx, cx, cy, variant, animFrame) {
+      const palettes = {
+        red: { body: '#e61919', eye: '#ffd000', shoe: '#29b6f6' },
+        pink: { body: '#ff1aff', eye: '#ffffff', shoe: '#29b6f6' },
+        green: { body: '#a6ff00', eye: '#003300', shoe: '#29b6f6' }
+      };
+      const p = palettes[variant] || palettes.green;
+      const x = Math.floor(cx);
+      const y = Math.floor(cy);
+      const flap = animFrame % 2 === 0 ? 0 : 1;
+
+      targetCtx.fillStyle = p.body;
+      targetCtx.fillRect(x - 4, y - 6, 1, 2);
+      targetCtx.fillRect(x + 3, y - 6, 1, 2);
+      targetCtx.fillRect(x - 4, y - 4, 8, 6);
+      targetCtx.fillRect(x - 3, y + 2, 6, 2);
+      targetCtx.fillRect(x - 6, y - 2 + flap, 2, 3);
+      targetCtx.fillRect(x + 4, y - 2 + flap, 2, 3);
+
+      targetCtx.fillStyle = p.eye;
+      targetCtx.fillRect(x - 3, y - 2, 2, 2);
+      targetCtx.fillRect(x + 1, y - 2, 2, 2);
+
+      targetCtx.fillStyle = p.shoe;
+      targetCtx.fillRect(x - 4, y + 4, 3, 2);
+      targetCtx.fillRect(x + 1, y + 4, 3, 2);
+    }
+
+    function spawnEnemyFormation(wave, galaxyId) {
+      state.enemies = [];
+      state.enemyDir = 1;
+      const rows = Math.min(6, 3 + Math.ceil(wave / 2));
+      const cols = 8;
+      const spacingX = 21;
+      const spacingY = 17;
+      const startX = 36;
+      const startY = 38;
+
+      for (let r = 0; r < rows; r++) {
+        let variant = 'green';
+        if (r === 0) variant = 'red';
+        else if (r === 1) variant = 'pink';
+
+        for (let c = 0; c < cols; c++) {
+          if (r === 0 && (c === 0 || c === cols - 1)) continue;
+          if (wave >= 3 && r === rows - 1 && (c === 2 || c === 5)) continue;
+
+          state.enemies.push({
+            x: startX + c * spacingX,
+            y: startY + r * spacingY,
+            variant,
+            hp: (variant === 'red' ? 2 : 1) + (wave >= 4 && variant === 'red' ? 1 : 0),
+            shootChance: 0.0028 + galaxyId * 0.0006 + wave * 0.0007
+          });
+        }
+      }
+    }
+
+    function createExplosion(x, y, big = false) {
+      audio.sfxExplosion();
+      state.explosions.push({
+        x,
+        y,
+        timer: big ? 0.55 : 0.3,
+        maxTimer: big ? 0.55 : 0.3,
+        big
+      });
+    }
+
+    /* =========================================================================
+       SECCIÓN 4: JEFES Y PREGUNTAS
+       ========================================================================= */
+    function drawBossSprite(targetCtx, boss, tick) {
+      const x = Math.floor(boss.x);
+      const y = Math.floor(boss.y);
+      const bob = Math.floor(Math.sin(tick * 4) * 2);
+
+      targetCtx.save();
+      switch (boss.type) {
+        case 'sentinel':
+          targetCtx.fillStyle = '#1565c0';
+          targetCtx.fillRect(x - 16, y - 14 + bob, 32, 24);
+          targetCtx.fillStyle = '#1e88e5';
+          targetCtx.fillRect(x - 9, y - 22 + bob, 18, 10);
+          targetCtx.fillStyle = '#ffffff';
+          targetCtx.fillRect(x - 11, y - 20 + bob, 2, 4);
+          targetCtx.fillRect(x + 9, y - 20 + bob, 2, 4);
+          targetCtx.fillRect(x - 1, y - 21 + bob, 2, 4);
+          targetCtx.fillStyle = '#ffcc99';
+          targetCtx.fillRect(x - 6, y - 15 + bob, 12, 4);
+          targetCtx.fillStyle = '#e53935';
+          targetCtx.fillRect(x - 10, y - 6 + bob, 4, 12);
+          targetCtx.fillRect(x - 2, y - 6 + bob, 4, 12);
+          targetCtx.fillRect(x + 6, y - 6 + bob, 4, 12);
+          targetCtx.fillStyle = '#ffffff';
+          targetCtx.fillRect(x - 6, y - 6 + bob, 4, 12);
+          targetCtx.fillRect(x + 2, y - 6 + bob, 4, 12);
+          targetCtx.fillStyle = '#e53935';
+          targetCtx.fillRect(x - 10, y + 4 + bob, 20, 14);
+          targetCtx.fillStyle = '#ffffff';
+          targetCtx.fillRect(x - 7, y + 6 + bob, 14, 10);
+          targetCtx.fillStyle = '#1565c0';
+          targetCtx.fillRect(x - 4, y + 8 + bob, 8, 6);
+          break;
+
+        case 'ironarmor':
+          targetCtx.fillStyle = '#c62828';
+          targetCtx.fillRect(x - 17, y - 14 + bob, 34, 26);
+          targetCtx.fillRect(x - 9, y - 23 + bob, 18, 11);
+          targetCtx.fillStyle = '#ffd000';
+          targetCtx.fillRect(x - 7, y - 20 + bob, 14, 8);
+          targetCtx.fillStyle = '#c62828';
+          targetCtx.fillRect(x - 2, y - 21 + bob, 4, 3);
+          targetCtx.fillStyle = '#ffffff';
+          targetCtx.fillRect(x - 5, y - 17 + bob, 3, 2);
+          targetCtx.fillRect(x + 2, y - 17 + bob, 3, 2);
+          targetCtx.fillStyle = '#ffd000';
+          targetCtx.fillRect(x - 18, y - 12 + bob, 5, 10);
+          targetCtx.fillRect(x + 13, y - 12 + bob, 5, 10);
+          targetCtx.fillStyle = '#38f3ff';
+          targetCtx.fillRect(x - 4, y - 5 + bob, 8, 8);
+          break;
+
+        case 'thunderlord':
+          targetCtx.fillStyle = '#b71c1c';
+          targetCtx.fillRect(x - 20, y - 12 + bob, 40, 26);
+          targetCtx.fillStyle = '#263238';
+          targetCtx.fillRect(x - 13, y - 14 + bob, 26, 24);
+          targetCtx.fillStyle = '#ffd54f';
+          targetCtx.fillRect(x - 10, y - 21 + bob, 20, 10);
+          targetCtx.fillStyle = '#eceff1';
+          targetCtx.fillRect(x - 8, y - 23 + bob, 16, 5);
+          targetCtx.fillStyle = '#90a4ae';
+          targetCtx.fillRect(x + 14, y - 6 + bob, 10, 7);
+          targetCtx.fillStyle = '#38f3ff';
+          targetCtx.fillRect(x + 16, y - 9 + bob, 2, 13);
+          break;
+
+        case 'titan':
+          targetCtx.fillStyle = '#39ff14';
+          targetCtx.fillRect(x - 22, y - 15 + bob, 44, 24);
+          targetCtx.fillRect(x - 10, y - 23 + bob, 20, 10);
+          targetCtx.fillStyle = '#111111';
+          targetCtx.fillRect(x - 10, y - 24 + bob, 20, 4);
+          targetCtx.fillStyle = '#ffffff';
+          targetCtx.fillRect(x - 6, y - 16 + bob, 3, 2);
+          targetCtx.fillRect(x + 3, y - 16 + bob, 3, 2);
+          targetCtx.fillStyle = '#7a00cc';
+          targetCtx.fillRect(x - 15, y + 6 + bob, 30, 10);
+          break;
+
+        case 'shadowagent':
+          targetCtx.fillStyle = '#1c1c24';
+          targetCtx.fillRect(x - 14, y - 13 + bob, 28, 25);
+          targetCtx.fillStyle = '#ff3d00';
+          targetCtx.fillRect(x - 11, y - 22 + bob, 22, 12);
+          targetCtx.fillStyle = '#ffddb3';
+          targetCtx.fillRect(x - 6, y - 18 + bob, 12, 7);
+          targetCtx.fillStyle = '#ffd000';
+          targetCtx.fillRect(x - 10, y + 3 + bob, 20, 3);
+          targetCtx.fillStyle = '#ff1744';
+          targetCtx.fillRect(x - 2, y - 6 + bob, 4, 5);
+          break;
+
+        case 'doom':
+          targetCtx.fillStyle = '#1b4332';
+          targetCtx.fillRect(x - 22, y - 14 + bob, 44, 30);
+          targetCtx.fillStyle = '#2d6a4f';
+          targetCtx.fillRect(x - 15, y - 12 + bob, 30, 26);
+          targetCtx.fillStyle = '#40916c';
+          targetCtx.fillRect(x - 11, y - 24 + bob, 22, 13);
+          targetCtx.fillStyle = '#adb5bd';
+          targetCtx.fillRect(x - 7, y - 20 + bob, 14, 9);
+          targetCtx.fillStyle = '#ffd000';
+          targetCtx.fillRect(x - 5, y - 18 + bob, 3, 2);
+          targetCtx.fillRect(x + 2, y - 18 + bob, 3, 2);
+          targetCtx.fillRect(x - 12, y + 4 + bob, 24, 3);
+          break;
+      }
+
+      if (boss.hitFlash > 0) {
+        targetCtx.fillStyle = 'rgba(255,255,255,0.65)';
+        targetCtx.fillRect(x - 16, y - 20 + bob, 32, 32);
+      }
+      targetCtx.restore();
+    }
+
+    function startBossEncounter() {
+      const g = GALAXIES[state.currentGalaxyId];
+      state.enemies = [];
+      state.enemyBullets = [];
+      state.lastPowerBanner = null;
+      state.phase = 'BOSS_INTRO';
+      state.phaseTimer = 1.5;
+
+      const pool = [...QUESTION_BANK[state.currentGalaxyId]];
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      state.bossQuestions = pool.slice(0, 3);
+      state.currentQuestionIdx = 0;
+
+      state.boss = {
+        name: g.bossName,
+        subtitle: g.bossSubtitle,
+        type: g.bossType,
+        x: canvas.width / 2,
+        y: -30,
+        targetY: 66,
+        dir: 1,
+        speed: 48 + state.currentGalaxyId * 7,
+        hp: 300,
+        maxHp: 300,
+        hitFlash: 0,
+        attackTimer: 1.3
+      };
+
+      state.nextQuizThreshold = 260;
+      audio.playMusic('boss');
+    }
+
+    function triggerBossQuiz() {
+      if (state.currentQuestionIdx >= state.bossQuestions.length) return;
+      state.phase = 'BOSS_QUIZ';
+      state.quizAnsweredLock = false;
+      state.enemyBullets = [];
+
+      const q = state.bossQuestions[state.currentQuestionIdx];
+      document.getElementById('quizTopicTag').textContent = q.topic;
+      document.getElementById('quizCounter').textContent = `PREGUNTA ${state.currentQuestionIdx + 1}/3`;
+      document.getElementById('quizQuestionText').textContent = q.question;
+      document.getElementById('quizFeedback').textContent = 'Responde con clic/toque o teclas [1 - 4]';
+      document.getElementById('quizFeedback').style.color = '#ffd000';
+
+      const container = document.getElementById('quizOptionsContainer');
+      container.innerHTML = '';
+      q.options.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'quiz-opt-btn';
+        btn.textContent = `${idx + 1}. ${opt}`;
+        btn.onclick = () => handleQuizAnswer(idx);
+        container.appendChild(btn);
+      });
+
+      document.getElementById('quizPanel').classList.add('active');
+    }
+
+    function handleQuizAnswer(selectedIdx) {
+      if (state.quizAnsweredLock || state.phase !== 'BOSS_QUIZ') return;
+      const q = state.bossQuestions[state.currentQuestionIdx];
+      const fb = document.getElementById('quizFeedback');
+
+      if (selectedIdx === q.correct) {
+        state.quizAnsweredLock = true;
+        audio.sfxCorrect();
+        fb.style.color = '#66ff33';
+        fb.textContent = `¡CORRECTO! ${q.explanation}`;
+
+        state.boss.hp = Math.max(0, state.boss.hp - 85);
+        state.boss.hitFlash = 0.45;
+        state.score += 500;
+        createExplosion(state.boss.x, state.boss.y, true);
+
+        setTimeout(() => {
+          document.getElementById('quizPanel').classList.remove('active');
+          state.currentQuestionIdx++;
+
+          if (state.boss.hp <= 0) {
+            defeatBoss();
+          } else {
+            state.phase = 'BOSS_FIGHT';
+            if (state.currentQuestionIdx === 1) state.nextQuizThreshold = 165;
+            else if (state.currentQuestionIdx === 2) state.nextQuizThreshold = 75;
+            else state.nextQuizThreshold = -999;
+          }
+        }, 1200);
+      } else {
+        audio.sfxWrong();
+        fb.style.color = '#ff4d4d';
+        fb.textContent = 'Respuesta incorrecta. ¡Intenta otra opción!';
+        state.player.hp--;
+        if (state.player.hp <= 0) {
+          document.getElementById('quizPanel').classList.remove('active');
+          handlePlayerDeath();
+        }
+      }
+    }
+
+    function defeatBoss() {
+      createExplosion(state.boss.x - 10, state.boss.y, true);
+      createExplosion(state.boss.x + 12, state.boss.y + 6, true);
+      audio.sfxMedalFanfare();
+
+      const gid = state.currentGalaxyId;
+      state.medals[gid] = true;
+      if (gid + 1 < GALAXIES.length) {
+        state.unlockedGalaxies[gid + 1] = true;
+      }
+      state.score += 1500;
+      saveProgress();
+
+      state.phase = 'STAGE_CLEAR';
+      state.phaseTimer = 3.0;
+    }
+
+    function drawMedalIcon(targetCanvas, galaxyIdx, unlocked) {
+      const mctx = targetCanvas.getContext('2d');
+      mctx.imageSmoothingEnabled = false;
+      mctx.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
+
+      const g = GALAXIES[galaxyIdx];
+      const colors = unlocked ? g.medalColors : ['#444', '#666', '#333', '#555'];
+
+      mctx.fillStyle = colors[2];
+      mctx.fillRect(14, 2, 20, 14);
+      mctx.fillStyle = colors[1];
+      mctx.fillRect(21, 2, 6, 14);
+
+      const cx = 24;
+      const cy = 28;
+      for (let y = -14; y <= 14; y++) {
+        for (let x = -14; x <= 14; x++) {
+          const d2 = x * x + y * y;
+          if (d2 <= 196) {
+            mctx.fillStyle = d2 > 130 ? colors[3] : colors[0];
+            mctx.fillRect(cx + x, cy + y, 1, 1);
+          }
+        }
+      }
+
+      mctx.fillStyle = colors[1];
+      mctx.fillRect(cx - 1, cy - 6, 3, 13);
+      mctx.fillRect(cx - 6, cy - 1, 13, 3);
+      mctx.fillRect(cx - 3, cy - 3, 7, 7);
+    }
+
+    /* =========================================================================
+       SECCIÓN 2: BUCLE PRINCIPAL (UPDATE + RENDER + COLISIONES SIN ATRAVESAR)
+       ========================================================================= */
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (state.screen === 'PLAYING' && state.phase === 'BOSS_QUIZ' && !state.quizAnsweredLock) {
+        if (e.key === '1') handleQuizAnswer(0);
+        if (e.key === '2') handleQuizAnswer(1);
+        if (e.key === '3') handleQuizAnswer(2);
+        if (e.key === '4') handleQuizAnswer(3);
+      }
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+        e.preventDefault();
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      keys[e.code] = false;
+    });
+
+    function updatePlaying(dt) {
+      const p = state.player;
+      if (!p) return;
+
+      if (state.phase === 'PLAYER_DEAD') {
+        state.phaseTimer -= dt;
+        for (const ex of state.explosions) ex.timer -= dt;
+        if (state.phaseTimer <= 0) {
+          startOrRestartGalaxy(state.currentGalaxyId);
+        }
+        return;
+      }
+
+      if (state.phase === 'WAVE_CLEAR') {
+        state.phaseTimer -= dt;
+        if (state.phaseTimer <= 0) {
+          state.lastPowerBanner = null;
+          if (state.waveNumber < state.maxWaves) {
+            state.waveNumber++;
+            state.phase = 'SHMUP';
+            spawnEnemyFormation(state.waveNumber, state.currentGalaxyId);
+          } else {
+            startBossEncounter();
+          }
+        }
+        return;
+      }
+
+      if (state.phase === 'STAGE_CLEAR') {
+        state.phaseTimer -= dt;
+        if (state.phaseTimer <= 0) {
+          if (state.currentGalaxyId === 5) showVictoryScreen();
+          else openGalaxyMap();
+        }
+        return;
+      }
+
+      const stats = getPlayerStats();
+
+      // Movimiento y disparo del jugador
+      if (state.phase !== 'BOSS_QUIZ') {
+        let dx = 0;
+        let dy = 0;
+        if (keys['ArrowLeft'] || keys['KeyA']) dx -= 1;
+        if (keys['ArrowRight'] || keys['KeyD']) dx += 1;
+        if (keys['ArrowUp'] || keys['KeyW']) dy -= 1;
+        if (keys['ArrowDown'] || keys['KeyS']) dy += 1;
+
+        p.x = Math.max(16, Math.min(canvas.width - 16, p.x + dx * stats.speed * dt));
+        p.y = Math.max(150, Math.min(canvas.height - 20, p.y + dy * stats.speed * dt));
+
+        if (p.fireCooldown > 0) p.fireCooldown -= dt;
+        if (keys['Space'] && p.fireCooldown <= 0) {
+          if (stats.twinLaser) {
+            state.bullets.push({ x: p.x - 6, y: p.y - 16, speed: 300, dmg: stats.bulletDamage });
+            state.bullets.push({ x: p.x + 6, y: p.y - 16, speed: 300, dmg: stats.bulletDamage });
+          } else {
+            state.bullets.push({ x: p.x, y: p.y - 18, speed: 300, dmg: stats.bulletDamage });
+          }
+          p.fireCooldown = stats.fireInterval;
+          audio.sfxShoot();
+        }
+      }
+
+      if (p.invuln > 0) p.invuln -= dt;
+
+      // Balas del jugador
+      for (let i = state.bullets.length - 1; i >= 0; i--) {
+        const b = state.bullets[i];
+        b.y -= b.speed * dt;
+        if (b.y < -15) {
+          state.bullets.splice(i, 1);
+          continue;
+        }
+
+        if (state.phase === 'SHMUP') {
+          for (let j = state.enemies.length - 1; j >= 0; j--) {
+            const e = state.enemies[j];
+            if (Math.abs(b.x - e.x) < 8 && Math.abs(b.y - e.y) < 8) {
+              state.bullets.splice(i, 1);
+              e.hp -= b.dmg;
+              if (e.hp <= 0) {
+                createExplosion(e.x, e.y, false);
+                state.enemies.splice(j, 1);
+                state.score += 100 * state.waveNumber;
+              } else {
+                audio.sfxEnemyHit();
+              }
+              break;
+            }
+          }
+        }
+
+        if (state.phase === 'BOSS_FIGHT' && state.boss) {
+          if (Math.abs(b.x - state.boss.x) < 20 && Math.abs(b.y - state.boss.y) < 20) {
+            state.bullets.splice(i, 1);
+            audio.sfxEnemyHit();
+            state.boss.hitFlash = 0.08;
+
+            const minAllowedHp = state.currentQuestionIdx < 3 ? state.nextQuizThreshold : 0;
+            if (state.boss.hp > minAllowedHp) {
+              state.boss.hp = Math.max(minAllowedHp, state.boss.hp - stats.bossShotDamage);
+              state.score += 25;
+            }
+
+            if (state.boss.hp <= 0 && state.currentQuestionIdx >= 3) {
+              defeatBoss();
+            } else if (state.boss.hp <= state.nextQuizThreshold && state.currentQuestionIdx < 3) {
+              triggerBossQuiz();
+            }
+          }
+        }
+      }
+
+      // Oleadas SHMUP (1 a 5) y contacto directo sin atravesar la nave
+      if (state.phase === 'SHMUP') {
+        if (state.enemies.length === 0) {
+          grantWavePower(state.waveNumber);
+          if (hasPower('nano_repair') && p.hp < p.maxHp) {
+            p.hp++;
+          }
+          state.enemyBullets = [];
+          state.phase = 'WAVE_CLEAR';
+          state.phaseTimer = 1.65;
+          return;
+        }
+
+        let hitEdge = false;
+        const moveSpeed = 28 + state.currentGalaxyId * 5 + state.waveNumber * 5;
+        for (let idx = state.enemies.length - 1; idx >= 0; idx--) {
+          const e = state.enemies[idx];
+          e.x += state.enemyDir * moveSpeed * dt;
+          if (e.x < 16 || e.x > canvas.width - 16) hitEdge = true;
+
+          // Colisión directa enemigo <-> nave: daña al jugador y rebota/separa sin atravesarla
+          if (Math.abs(e.x - p.x) < 11 && Math.abs(e.y - p.y) < 12) {
+            if (p.invuln <= 0) {
+              p.hp--;
+              p.invuln = 1.15;
+              // Separación física para que no se superpongan ni atraviesen
+              const pushX = p.x >= e.x ? 12 : -12;
+              p.x = Math.max(16, Math.min(canvas.width - 16, p.x + pushX));
+              e.y = Math.max(26, e.y - 10);
+              createExplosion(e.x, e.y, false);
+              state.enemies.splice(idx, 1);
+
+              if (p.hp <= 0) {
+                handlePlayerDeath();
+                return;
+              } else {
+                audio.sfxPlayerHit();
+              }
+            }
+            continue;
+          }
+
+          if (Math.random() < e.shootChance * dt * 60) {
+            state.enemyBullets.push({ x: e.x, y: e.y + 6, vx: 0, vy: 100 + state.waveNumber * 10 });
+          }
+        }
+        if (hitEdge) {
+          state.enemyDir *= -1;
+          for (const e of state.enemies) {
+            e.y += 5;
+            if (e.y > canvas.height - 48) e.y = 38;
+          }
+        }
+      }
+
+      // Jefe
+      if (state.phase === 'BOSS_INTRO' && state.boss) {
+        state.boss.y += (state.boss.targetY - state.boss.y) * 3.5 * dt;
+        state.phaseTimer -= dt;
+        if (state.phaseTimer <= 0) {
+          state.phase = 'BOSS_FIGHT';
+          triggerBossQuiz();
+        }
+      }
+
+      if (state.phase === 'BOSS_FIGHT' && state.boss) {
+        if (state.boss.hitFlash > 0) state.boss.hitFlash -= dt;
+        state.boss.x += state.boss.dir * state.boss.speed * dt;
+        if (state.boss.x < 28 || state.boss.x > canvas.width - 28) {
+          state.boss.dir *= -1;
+        }
+
+        // Contacto directo con el jefe sin atravesar
+        if (p.invuln <= 0 && Math.abs(state.boss.x - p.x) < 20 && Math.abs(state.boss.y - p.y) < 18) {
+          p.hp--;
+          p.invuln = 1.2;
+          p.y = Math.min(canvas.height - 20, p.y + 18);
+          if (p.hp <= 0) {
+            handlePlayerDeath();
+            return;
+          } else {
+            audio.sfxPlayerHit();
+          }
+        }
+
+        state.boss.attackTimer -= dt;
+        if (state.boss.attackTimer <= 0) {
+          state.boss.attackTimer = Math.max(0.75, 1.35 - state.currentGalaxyId * 0.09);
+          state.enemyBullets.push({ x: state.boss.x - 10, y: state.boss.y + 14, vx: -24, vy: 120 });
+          state.enemyBullets.push({ x: state.boss.x + 10, y: state.boss.y + 14, vx: 24, vy: 120 });
+        }
+      }
+
+      // Proyectiles enemigos y daño a la nave
+      for (let i = state.enemyBullets.length - 1; i >= 0; i--) {
+        const eb = state.enemyBullets[i];
+        eb.x += (eb.vx || 0) * dt;
+        eb.y += eb.vy * dt;
+        if (eb.y > canvas.height + 10 || eb.x < -10 || eb.x > canvas.width + 10) {
+          state.enemyBullets.splice(i, 1);
+          continue;
+        }
+        if (p.invuln <= 0 && Math.abs(eb.x - p.x) < 8 && Math.abs(eb.y - p.y) < 10) {
+          state.enemyBullets.splice(i, 1);
+          p.hp--;
+          p.invuln = 1.1;
+          if (p.hp <= 0) {
+            handlePlayerDeath();
+            return;
+          } else {
+            audio.sfxPlayerHit();
+          }
+        }
+      }
+
+      for (let i = state.explosions.length - 1; i >= 0; i--) {
+        state.explosions[i].timer -= dt;
+        if (state.explosions[i].timer <= 0) state.explosions.splice(i, 1);
+      }
+    }
+
+    function renderPlaying(globalTick) {
+      drawCombatBackground();
+      const animFrame = Math.floor(globalTick * 4);
+
+      for (const e of state.enemies) {
+        drawAlienSprite(ctx, e.x, e.y, e.variant, animFrame);
+      }
+
+      if (state.boss && !['STAGE_CLEAR', 'PLAYER_DEAD'].includes(state.phase)) {
+        drawBossSprite(ctx, state.boss, globalTick);
+      }
+
+      for (const b of state.bullets) {
+        ctx.fillStyle = 'rgba(255, 208, 0, 0.28)';
+        ctx.fillRect(Math.floor(b.x) - 3, Math.floor(b.y) - 2, 6, 20);
+        ctx.fillStyle = '#ffe600';
+        ctx.fillRect(Math.floor(b.x) - 1, Math.floor(b.y), 2, 16);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(Math.floor(b.x), Math.floor(b.y) + 2, 1, 12);
+      }
+
+      for (const eb of state.enemyBullets) {
+        ctx.fillStyle = '#ff2a55';
+        ctx.fillRect(Math.floor(eb.x) - 1, Math.floor(eb.y) - 3, 3, 6);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(Math.floor(eb.x), Math.floor(eb.y) - 1, 1, 3);
+      }
+
+      if (state.player && state.phase !== 'PLAYER_DEAD' && (state.player.invuln <= 0 || Math.floor(globalTick * 16) % 2 === 0)) {
+        drawPlayerShip(ctx, state.player.x, state.player.y, state.hullIndex, state.cockpitIndex, animFrame);
+      }
+
+      for (const ex of state.explosions) {
+        const ratio = Math.max(0, ex.timer / ex.maxTimer);
+        const rad = (ex.big ? 24 : 15) * (1.2 - ratio * 0.4);
+        const grad = ctx.createRadialGradient(ex.x, ex.y, 1, ex.x, ex.y, rad);
+        grad.addColorStop(0, '#fff3bf');
+        grad.addColorStop(0.35, '#ff3b1f');
+        grad.addColorStop(1, 'rgba(180, 0, 0, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(ex.x, ex.y, rad, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(ex.x - 8, ex.y);
+        ctx.lineTo(ex.x + 8, ex.y);
+        ctx.moveTo(ex.x, ex.y - 8);
+        ctx.lineTo(ex.x, ex.y + 8);
+        ctx.moveTo(ex.x - 5, ex.y - 5);
+        ctx.lineTo(ex.x + 5, ex.y + 5);
+        ctx.stroke();
+      }
+
+      // HUD superior limpio
+      ctx.fillStyle = 'rgba(0,0,0,0.72)';
+      ctx.fillRect(0, 0, canvas.width, 20);
+      ctx.font = 'bold 8px monospace';
+      ctx.fillStyle = '#ffd000';
+      ctx.fillText(`PTS:${state.score}`, 6, 12);
+
+      ctx.fillStyle = '#38f3ff';
+      ctx.fillText('HP:', 72, 12);
+      for (let i = 0; i < state.player.maxHp; i++) {
+        ctx.fillStyle = i < state.player.hp ? '#39ff14' : '#333333';
+        ctx.fillRect(88 + i * 5, 6, 4, 6);
+      }
+
+      if (state.phase === 'SHMUP' || state.phase === 'WAVE_CLEAR') {
+        ctx.fillStyle = '#ff8800';
+        ctx.fillText(`OLEADA ${state.waveNumber}/${state.maxWaves}`, 164, 12);
+      } else if (state.boss) {
+        ctx.fillStyle = '#ff2a55';
+        ctx.fillText(state.boss.name, 6, 28);
+        ctx.fillStyle = '#222';
+        ctx.fillRect(6, 31, canvas.width - 12, 5);
+        const hpW = Math.max(0, ((canvas.width - 12) * state.boss.hp) / state.boss.maxHp);
+        ctx.fillStyle = '#39ff14';
+        ctx.fillRect(6, 31, hpW, 5);
+      }
+
+      if (state.galaxyPowers.length > 0) {
+        ctx.fillStyle = 'rgba(10, 6, 28, 0.78)';
+        ctx.fillRect(0, canvas.height - 12, canvas.width, 12);
+        ctx.fillStyle = '#38f3ff';
+        ctx.font = 'bold 7px monospace';
+        const powerLabels = state.galaxyPowers.map((pw) => pw.name).join(' • ');
+        ctx.fillText(`PODERES: ${powerLabels}`, 6, canvas.height - 4);
+      }
+
+      if (state.phase === 'WAVE_CLEAR' && state.lastPowerBanner) {
+        ctx.fillStyle = 'rgba(8, 6, 28, 0.92)';
+        ctx.fillRect(18, 122, canvas.width - 36, 62);
+        ctx.strokeStyle = '#ffd000';
+        ctx.strokeRect(18, 122, canvas.width - 36, 62);
+        ctx.fillStyle = '#66ff33';
+        ctx.font = 'bold 9px monospace';
+        ctx.fillText(`¡OLEADA ${state.waveNumber} COMPLETADA!`, 44, 140);
+        ctx.fillStyle = '#ffd000';
+        ctx.fillText(`PODER: ${state.lastPowerBanner.name}`, 44, 156);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 8px monospace';
+        ctx.fillText(state.lastPowerBanner.desc, 44, 170);
+      }
+
+      if (state.phase === 'PLAYER_DEAD') {
+        ctx.fillStyle = 'rgba(25, 0, 0, 0.92)';
+        ctx.fillRect(16, 124, canvas.width - 32, 58);
+        ctx.strokeStyle = '#ff2a55';
+        ctx.strokeRect(16, 124, canvas.width - 32, 58);
+        ctx.fillStyle = '#ff4d4d';
+        ctx.font = 'bold 10px monospace';
+        ctx.fillText('¡NAVE DESTRUIDA!', 62, 144);
+        ctx.fillStyle = '#ffd000';
+        ctx.font = 'bold 8px monospace';
+        ctx.fillText('REINICIANDO ESTA GALAXIA...', 46, 162);
+      }
+
+      if (state.phase === 'STAGE_CLEAR') {
+        ctx.fillStyle = 'rgba(8, 6, 28, 0.92)';
+        ctx.fillRect(18, 120, canvas.width - 36, 72);
+        ctx.strokeStyle = '#ffd000';
+        ctx.strokeRect(18, 120, canvas.width - 36, 72);
+        ctx.fillStyle = '#66ff33';
+        ctx.font = 'bold 10px monospace';
+        ctx.fillText('¡JEFE DERROTADO!', 64, 142);
+        ctx.fillStyle = '#ffd000';
+        ctx.font = 'bold 8px monospace';
+        ctx.fillText('MEDALLA OBTENIDA:', 68, 158);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(GALAXIES[state.currentGalaxyId].medalName, 36, 174);
+      }
+    }
+
+    /* =========================================================================
+       SECCIÓN 7B: INTERFAZ DE PANTALLAS (LOBBY, MAPA, MEDALLAS, VICTORIA)
+       ========================================================================= */
+    function setActiveOverlay(id) {
+      document.querySelectorAll('.ui-overlay').forEach((el) => el.classList.remove('active'));
+      if (id) document.getElementById(id).classList.add('active');
+      updateTouchControlsVisibility();
+    }
+
+    function renderShipPreview(tick = 0) {
+      const prevCanvas = document.getElementById('shipPreviewCanvas');
+      const pctx = prevCanvas.getContext('2d');
+      pctx.imageSmoothingEnabled = false;
+      pctx.fillStyle = '#000000';
+      pctx.fillRect(0, 0, 48, 48);
+      drawPlayerShip(pctx, 24, 26, state.hullIndex, state.cockpitIndex, Math.floor(tick * 4));
+    }
+
+    function buildCustomizerUI() {
+      const hullContainer = document.getElementById('hullSwatches');
+      const cockpitContainer = document.getElementById('cockpitSwatches');
+      hullContainer.innerHTML = '';
+      cockpitContainer.innerHTML = '';
+
+      SHIP_CUSTOMIZATION.hulls.forEach((h, idx) => {
+        const div = document.createElement('div');
+        div.className = 'swatch' + (state.hullIndex === idx ? ' selected' : '');
+        div.style.background = h.main;
+        div.title = h.name;
+        div.onclick = () => {
+          state.hullIndex = idx;
+          saveProgress();
+          buildCustomizerUI();
+          audio.sfxEnemyHit();
+        };
+        hullContainer.appendChild(div);
+      });
+
+      SHIP_CUSTOMIZATION.cockpits.forEach((c, idx) => {
+        const div = document.createElement('div');
+        div.className = 'swatch' + (state.cockpitIndex === idx ? ' selected' : '');
+        div.style.background = c.main;
+        div.title = c.name;
+        div.onclick = () => {
+          state.cockpitIndex = idx;
+          saveProgress();
+          buildCustomizerUI();
+          audio.sfxEnemyHit();
+        };
+        cockpitContainer.appendChild(div);
+      });
+    }
+
+    function openLobby() {
+      state.screen = 'LOBBY';
+      document.getElementById('lobbyMedalCount').textContent = state.medals.filter(Boolean).length;
+      buildCustomizerUI();
+      setActiveOverlay('lobbyScreen');
+      audio.playMusic('lobby');
+    }
+
+    function openGalaxyMap() {
+      state.screen = 'MAP';
+      const container = document.getElementById('galaxyNodesContainer');
+      container.innerHTML = '';
+
+      GALAXIES.forEach((g, idx) => {
+        const unlocked = state.unlockedGalaxies[idx];
+        const cleared = state.medals[idx];
+        const btn = document.createElement('button');
+        btn.className = 'galaxy-node-btn' + (!unlocked ? ' locked' : '') + (cleared ? ' cleared' : '');
+        btn.style.left = g.mapPos.x + '%';
+        btn.style.top = g.mapPos.y + '%';
+
+        const icon = cleared ? '★' : unlocked ? '▶' : '🔒';
+        btn.textContent = `${icon} ${idx + 1}. ${g.bossName}`;
+        if (unlocked) {
+          btn.onclick = () => startOrRestartGalaxy(idx);
+        }
+        container.appendChild(btn);
+      });
+
+      setActiveOverlay('mapScreen');
+      audio.playMusic('lobby');
+    }
+
+    function openMedalsScreen() {
+      state.screen = 'MEDALS';
+      const grid = document.getElementById('medalsGrid');
+      grid.innerHTML = '';
+
+      GALAXIES.forEach((g, idx) => {
+        const unlocked = state.medals[idx];
+        const card = document.createElement('div');
+        card.className = 'medal-card' + (unlocked ? ' unlocked' : '');
+
+        const mCanvas = document.createElement('canvas');
+        mCanvas.width = 48;
+        mCanvas.height = 48;
+        mCanvas.className = 'medal-icon-canvas';
+        drawMedalIcon(mCanvas, idx, unlocked);
+
+        const info = document.createElement('div');
+        info.innerHTML = `
+          <div style="color:${unlocked ? '#ffd000' : '#777'}; font-weight:bold;">
+            ${unlocked ? g.medalName : 'BLOQUEADA'}
+          </div>
+          <div style="color:#aaa; font-size:9.5px; margin-top:2px;">
+            Jefe: ${g.bossName}
+          </div>
+        `;
+
+        card.appendChild(mCanvas);
+        card.appendChild(info);
+        grid.appendChild(card);
+      });
+
+      setActiveOverlay('medalsScreen');
+      audio.playMusic('medals');
+    }
+
+    function showVictoryScreen() {
+      state.screen = 'VICTORY';
+      document.getElementById('finalScoreText').textContent = `PUNTUACIÓN FINAL: ${state.score}`;
+      drawMedalIcon(document.getElementById('supremeMedalCanvas'), 5, true);
+      setActiveOverlay('victoryScreen');
+      audio.sfxMedalFanfare();
+    }
+
+    document.getElementById('btnGoMap').onclick = () => { audio.init(); openGalaxyMap(); };
+    document.getElementById('btnGoMedals').onclick = () => { audio.init(); openMedalsScreen(); };
+    document.getElementById('btnMapBack').onclick = openLobby;
+    document.getElementById('btnMapMedals').onclick = openMedalsScreen;
+    document.getElementById('btnMedalsBack').onclick = openGalaxyMap;
+    document.getElementById('btnVictoryMedals').onclick = openMedalsScreen;
+    document.getElementById('btnVictoryLobby').onclick = openLobby;
+
+    document.getElementById('btnResetProgress').onclick = () => {
+      state.medals = [false, false, false, false, false, false];
+      state.unlockedGalaxies = [true, false, false, false, false, false];
+      state.score = 0;
+      saveProgress();
+      openLobby();
+    };
+
+    document.getElementById('btnToggleMute').onclick = () => {
+      audio.init();
+      const muted = audio.toggleMute();
+      document.getElementById('btnToggleMute').textContent = muted ? 'SONIDO: OFF' : 'SONIDO: ON';
+    };
+
+    /* =========================================================================
+       SECCIÓN 10C: ADAPTACIÓN A PANTALLA, ORIENTACIÓN Y CONTROLES TÁCTILES
+       ========================================================================= */
+    const arcadeScaler = document.getElementById('arcadeScaler');
+    const touchControlsEl = document.getElementById('touchControls');
+    const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+
+    function resizeArcadeToViewport() {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const isPortraitMobile = vw < 768 && vh > vw;
+
+      // Reserva espacio inferior en celulares verticales para los controles táctiles
+      const reservedBottom = (isTouchDevice && isPortraitMobile && state.screen === 'PLAYING') ? 144 : 12;
+      const availW = Math.max(240, vw - 16);
+      const availH = Math.max(280, vh - reservedBottom);
+
+      const scaleX = availW / 584;
+      const scaleY = availH / 684;
+      const scale = Math.min(scaleX, scaleY, 1.15);
+
+      arcadeScaler.style.transform = `scale(${scale.toFixed(4)})`;
+      updateTouchControlsVisibility();
+    }
+
+    function updateTouchControlsVisibility() {
+      const showTouch = isTouchDevice && state.screen === 'PLAYING' && state.phase !== 'BOSS_QUIZ';
+      touchControlsEl.classList.toggle('active', showTouch);
+    }
+
+    // Bloquea gesto de pinza/doble toque accidental en la página
+    document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+    let lastTouchEnd = 0;
+    document.addEventListener('touchend', (e) => {
+      const now = Date.now();
+      if (now - lastTouchEnd <= 300) {
+        e.preventDefault();
+      }
+      lastTouchEnd = now;
+    }, { passive: false });
+
+    // Vincula botones táctiles en pantalla a las teclas virtuales del juego
+    document.querySelectorAll('[data-key]').forEach((btn) => {
+      const code = btn.getAttribute('data-key');
+
+      const press = (e) => {
+        e.preventDefault();
+        audio.init();
+        keys[code] = true;
+        btn.classList.add('pressed');
+      };
+
+      const release = (e) => {
+        e.preventDefault();
+        keys[code] = false;
+        btn.classList.remove('pressed');
+      };
+
+      btn.addEventListener('touchstart', press, { passive: false });
+      btn.addEventListener('touchend', release, { passive: false });
+      btn.addEventListener('touchcancel', release, { passive: false });
+      btn.addEventListener('mousedown', press);
+      btn.addEventListener('mouseup', release);
+      btn.addEventListener('mouseleave', release);
+    });
+
+    window.addEventListener('resize', resizeArcadeToViewport);
+    window.addEventListener('orientationchange', () => setTimeout(resizeArcadeToViewport, 120));
+
+    /* =========================================================================
+       ARRANQUE DEL BUCLE PRINCIPAL
+       ========================================================================= */
+    let lastTime = performance.now();
+    let globalTick = 0;
+
+    function mainLoop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      globalTick += dt;
+
+      if (state.screen === 'LOBBY') {
+        for (const s of state.stars) {
+          s.y += s.speed * dt;
+          if (s.y >= canvas.height) { s.y = 0; s.x = Math.floor(Math.random() * canvas.width); }
+        }
+        drawCombatBackground();
+        renderShipPreview(globalTick);
+      } else if (['MAP', 'MEDALS', 'VICTORY'].includes(state.screen)) {
+        drawGalaxiesMapBackground(ctx, canvas.width, canvas.height, globalTick);
+      } else if (state.screen === 'PLAYING') {
+        for (const s of state.stars) {
+          s.y += s.speed * dt;
+          if (s.y >= canvas.height) { s.y = 0; s.x = Math.floor(Math.random() * canvas.width); }
+        }
+        updatePlaying(dt);
+        renderPlaying(globalTick);
+        updateTouchControlsVisibility();
+      }
+
+      requestAnimationFrame(mainLoop);
+    }
+
+    loadProgress();
+    initCombatStars();
+    resizeArcadeToViewport();
+    openLobby();
+    requestAnimationFrame(mainLoop);
+  </script>
+</body>
+</html>
